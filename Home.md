@@ -1,87 +1,250 @@
 ## What is NovusConsulting.Data.SqlServer?
 
-**NovusConsulting.Data.SqlServer** is a C# .NET Core class library. It is an implementation of the
-**NovusConsulting.Data** library for the Microsoft SQL Server Provider. It contains the following types:
+**NovusConsulting.Data.SqlServer** is a C# .NET Core class library. It is an implementation of the data layer
+for the **NovusConsulting.Data** library utilizing Microsoft SQL Server. It contains the following types:
 
-* ColumnConfiguration
-* EtlExtractionConfiguration
-* EtlFileConfiguration
-* EtlMappingRuleConfiguration
-* EtlProcessConfiguration
-* EtlProcessTransactionConfiguration
-* EtlProcessWorkflowConfiguration
-* EtlTransformationConfiguration
-* OperationConfiguration
-* PrivilegeConfiguration
-* ReportConfiguration
-* RoleConfiguration
-* SchemaConfiguration
-* TableConfiguration
-* UserConfiguration
-* UserLogConfiguration
-* UserRoleConfiguration
-* UserSessionConfiguration
-* ApplicationDbContext
-* DataLayer
-* Repository
+* **NovusConsulting.Data.SqlServer.Configurations**
+  * NovusConsulting.Data.SqlServer.Configurations.ColumnConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlExtractionConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlFileConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlMappingRuleConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlProcessConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlProcessTransactionConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlProcessWorkflowConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.EtlTransformationConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.OperationConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.PrivilegeConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.ReportConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.RoleConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.SchemaConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.TableConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.UserConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.UserLogConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.UserRoleConfiguration
+  * NovusConsulting.Data.SqlServer.Configurations.UserSessionConfiguration
+* NovusConsulting.Data.SqlServer.ApplicationDbContext
+* NovusConsulting.Data.SqlServer.DataLayer
+* NovusConsulting.Data.SqlServer.Repository
 
 ## Where can I get NovusConsulting.Data.SqlServer?
 You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Data.SqlServer/
 
 ## How do I use NovusConsulting.Data.SqlServer?
+### Extending the base entity
+```cs
+using System.Collections.Generic;
+
+namespace Test.Data.Entities
+{
+    public class Schema : BaseEntity
+    {
+        public Schema()
+        {
+            this.TableCollection = new List<Table>();
+            this.ReportCollection = new List<Report>();
+        }
+
+        public string Code { get; set; }
+        public string Name { get; set; }
+        public string Description { get; set; }
+        public string SqlScript { get; set; }
+        public string XmlaScript { get; set; }
+        public string BackupFile { get; set; }
+        public string DataSetQuery { get; set; }
+        public ICollection<Table> TableCollection { get; set; }
+        public ICollection<Report> ReportCollection { get; set; }
+    }
+}
+```
+### Configuring the entities
+```cs
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Test.Data.Entities;
+
+namespace Test.Data.SqlServer.Configurations
+{
+    public class SchemaConfiguration : IEntityTypeConfiguration<Schema>
+    {
+        public void Configure(EntityTypeBuilder<Schema> builder)
+        {
+            builder.HasKey(x => x.Id);
+            builder.Property(x => x.Id).ValueGeneratedOnAdd();
+            builder.HasMany(x => x.TableCollection)
+                .WithOne(x => x.SchemaObject)
+                .HasForeignKey(x => x.SchemaId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.HasMany(x => x.ReportCollection)
+                .WithOne(x => x.SchemaObject)
+                .HasForeignKey(x => x.SchemaId)
+                .OnDelete(DeleteBehavior.Restrict);
+            builder.ToTable("Schema");
+        }
+    }
+}
+```
 ### Extending the application database context with your own implementation
 ```cs
-    public class ApplicationDbContext : NovusConsulting.Data.SqlServer.V1.ApplicationDbContext
+using Microsoft.EntityFrameworkCore;
+
+namespace Test.Api.Data
+{
+    public class ApplicationDbContext : NovusConsulting.Data.SqlServer.ApplicationDbContext
     {
-        public ApplicationDbContext(string connectionString) : base(connectionString)
-        {
-            _connectionString = connectionString;
-        }
-        public DbSet<Contact> Contact { get; set; }
+        public ApplicationDbContext(string connectionString) : base(connectionString) { }
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlServer(_connectionString);
         }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.ApplyConfiguration(new ContactConfiguration());
             base.OnModelCreating(modelBuilder);
         }
     }
+}
 ```
 ### Extending the data layer with your own implementation
 ```cs
-    public class DataLayer : NovusConsulting.Data.SqlServer.V1.DataLayer
+using Microsoft.EntityFrameworkCore;
+using NovusConsulting.Data.Models;
+
+namespace Test.Api.Data
+{
+    public class DataLayer : NovusConsulting.Data.SqlServer.DataLayer
     {
         public DataLayer(DbContext dbContext, ConfigurationModel configuration) : base(dbContext, configuration) { }
     }
+}
 ```
-### Injecting the data layer in your implementation
+### Defining the application settings in your ASP.NET Core application
+```json
+{
+  "JwtKey": "test",
+  "JwtIssuer": "http://localhost:5000/",
+  "MasterConnectionString": "Persist Security Info=False;Trusted_Connection=True;Database=master;Server=localhost;MultipleActiveResultSets=true;",
+  "EntityFrameworkConnectionString": "Server=localhost;Database=Test;Trusted_Connection=True;MultipleActiveResultSets=true;",
+  "SqlConnectionString": "Persist Security Info=False;Trusted_Connection=True;Database=Test;Server=localhost;MultipleActiveResultSets=true;",
+  "FilePath": "C:\\test\\files\\",
+  "Olap": "http://localhost/olap/msmdpump.dll",
+  "Processor": "http://localhost/processor/api/v1/process",
+  "Localization": "/locales/__lng__.json",
+  "UseProxy": "False",
+  "ProxyUrl": "http://www.proxy.com",
+  "GeneratePostLogs": "True",
+  "GeneratePutLogs": "True",
+  "GenerateDeleteLogs": "True",
+  "GenerateGetLogs": "False",
+  "AdministrationSchema": "Test",
+  "UseMemoryCache": "True",
+  "MemoryCacheDuration": "31557600",
+  "FlexmonsterLicenceKey": "Test"
+}
+```
+### Injecting the data layer in your ASP.NET Core application
 ```cs
-            var configuration = new ConfigurationModel()
+using System;
+using System.IO;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Test.Api
+{
+    public class Startup
+    {
+        private IConfiguration _configuration = null;
+        private IHostingEnvironment _hostingEnvironment = null;
+
+        public Startup(IConfiguration configuration, IHostingEnvironment hostingEnvironment)
+        {
+            _configuration = configuration;
+            _hostingEnvironment = hostingEnvironment;
+        }
+
+        public IConfiguration Configuration { get; }
+
+        // This method gets called by the runtime. Use this method to add services to the container.
+        public void ConfigureServices(IServiceCollection services)
+        {
+            //Configuration model
+            var configuration = new NovusConsulting.Data.Models.ConfigurationModel()
             {
-                JwtKey = "",
-                JwtIssuer = "",
-                MasterConnectionString = "",
-                EntityFrameworkConnectionString = "",
-                SqlConnectionString = "",
-                FilePath = "",
-                Olap = "",
-                Processor = "",
-                Localization = "",
-                UseProxy = false,
-                ProxyUrl = "",
-                GeneratePostLogs = false,
-                GeneratePutLogs = false,
-                GenerateDeleteLogs = false,
-                GenerateGetLogs = false,
-                AdministrationSchema = ""
+                JwtKey = _configuration["JwtKey"],
+                JwtIssuer = _configuration["JwtIssuer"],
+                MasterConnectionString = _configuration["MasterConnectionString"],
+                EntityFrameworkConnectionString = _configuration["EntityFrameworkConnectionString"],
+                SqlConnectionString = _configuration["SqlConnectionString"],
+                FilePath = Path.Combine(_hostingEnvironment.WebRootPath, "files") + @"\",
+                Olap = _configuration["Olap"],
+                Processor = _configuration["Processor"],
+                Localization = _configuration["Localization"],
+                UseProxy = Convert.ToBoolean(_configuration["UseProxy"]),
+                ProxyUrl = _configuration["ProxyUrl"],
+                GeneratePostLogs = Convert.ToBoolean(_configuration["GeneratePostLogs"]),
+                GeneratePutLogs = Convert.ToBoolean(_configuration["GeneratePutLogs"]),
+                GenerateDeleteLogs = Convert.ToBoolean(_configuration["GenerateDeleteLogs"]),
+                GenerateGetLogs = Convert.ToBoolean(_configuration["GenerateGetLogs"]),
+                AdministrationSchema = _configuration["AdministrationSchema"],
+                UseMemoryCache = Convert.ToBoolean(_configuration["UseMemoryCache"]),
+                MemoryCacheDuration = Convert.ToInt32(_configuration["MemoryCacheDuration"]),
+                FlexmonsterLicenceKey = _configuration["FlexmonsterLicenceKey"]
             };
-            services.AddScoped<IDataLayer>(implementation => new Contacts.Api.V1.Data.DataLayer(new Contacts.Api.V1.Data.ApplicationDbContext(configuration.EntityFrameworkConnectionString), configuration));
+            //Data layer configuration
+            services.AddScoped<NovusConsulting.Data.IDataLayer>(implementation => new Test.Api.Data.DataLayer(new Test.Api.Data.ApplicationDbContext(configuration.EntityFrameworkConnectionString), configuration));
+
+            services.Configure<CookiePolicyOptions>(options =>
+            {
+                // This lambda determines whether user consent for non-essential cookies is needed for a given request.
+                options.CheckConsentNeeded = context => true;
+                options.MinimumSameSitePolicy = SameSiteMode.None;
+            });
+
+
+            services.AddMvc().SetCompatibilityVersion(CompatibilityVersion.Version_2_2);
+        }
+
+        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
+        public void Configure(IApplicationBuilder app, IHostingEnvironment env)
+        {
+            if (env.IsDevelopment())
+            {
+                app.UseDeveloperExceptionPage();
+            }
+            else
+            {
+                app.UseExceptionHandler("/Home/Error");
+            }
+
+            app.UseStaticFiles();
+            app.UseCookiePolicy();
+
+            app.UseMvc(routes =>
+            {
+                routes.MapRoute(
+                    name: "default",
+                    template: "{controller=Home}/{action=Index}/{id?}");
+            });
+        }
+    }
+}
 ```
-### Seeding the data
+### Seeding the data in your ASP.NET Core application
 ```cs
-            //Seed => https://stackoverflow.com/questions/45885019/asp-net-core-2-get-instance-of-dbcontext?utm_medium=organic&utm_source=google_rich_qa&utm_campaign=google_rich_qa
+using System;
+using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Test.Api
+{
+    public class Program
+    {
+        public static void Main(string[] args)
+        {
+            //Seed => https://stackoverflow.com/questions/45885019/asp-net-core-2-get-instance-of-db-context?utm_medium=organic&utm_source=google_rich_qa&utm_campaign=google_rich_qa
             var webHost = CreateWebHostBuilder(args).Build();
             var serviceScopeFactory = (IServiceScopeFactory)webHost.Services.GetService(typeof(IServiceScopeFactory));
             using (var scope = serviceScopeFactory.CreateScope())
@@ -89,7 +252,7 @@ You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Data.
                 try
                 {
                     var services = scope.ServiceProvider;
-                    var dataLayer = services.GetRequiredService<IDataLayer>();
+                    var dataLayer = services.GetRequiredService<NovusConsulting.Data.IDataLayer>();
                     dataLayer.Seed();
                 }
                 catch (Exception exception)
@@ -99,4 +262,9 @@ You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Data.
                 }
             }
             webHost.Run();
+        }
+
+        public static IWebHostBuilder CreateWebHostBuilder(string[] args) => WebHost.CreateDefaultBuilder(args).UseStartup<Startup>();
+    }
+}
 ```
