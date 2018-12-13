@@ -218,12 +218,14 @@ namespace Test.Api
     }
 }
 ```
-### Seeding the data in your ASP.NET Core application
+### Seeding the data and applying the CRUD operations in your ASP.NET Core application
 ```cs
 using System;
+using System.Linq;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Test.Api.Data.Entities;
 
 namespace Test.Api
 {
@@ -238,9 +240,28 @@ namespace Test.Api
             {
                 try
                 {
+                    //Seed
                     var services = scope.ServiceProvider;
                     var dataLayer = services.GetRequiredService<NovusConsulting.Data.IDataLayer>();
                     dataLayer.Seed();
+                    //CRUD
+                    var person = new Person()
+                    {
+                        Id = 0,
+                        CreatedDateTime = DateTime.Now,
+                        UpdatedDateTime = DateTime.Now,
+                        Name = "John",
+                        Surname = "Nash"
+                    };
+                    dataLayer.Add(person);
+                    dataLayer.SaveChanges();
+                    person = dataLayer.GetRepository<Person>().GetById(person.Id);
+                    person.Name = "Albert";
+                    person.Surname = "Einstein";
+                    dataLayer.Update(person);
+                    dataLayer.SaveChanges();
+                    foreach (var item in dataLayer.GetRepository<Person>().GetAll().ToList()) { dataLayer.Remove(item); }
+                    dataLayer.SaveChanges();
                 }
                 catch (Exception exception)
                 {
