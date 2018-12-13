@@ -218,7 +218,7 @@ namespace Test.Api
     }
 }
 ```
-### Seeding the data and applying the CRUD operations in your ASP.NET Core application
+### Applying the data operations in your ASP.NET Core application
 ```cs
 using System;
 using System.Linq;
