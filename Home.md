@@ -32,27 +32,15 @@ You can get it via nuget at https://www.nuget.org/packages/NovusConsulting.Data.
 ## How do I use NovusConsulting.Data.SqlServer?
 ### Extending the base entity
 ```cs
-using System.Collections.Generic;
+using NovusConsulting.Data;
 
-namespace Test.Data.Entities
+namespace Test.Api.Data.Entities
 {
-    public class Schema : BaseEntity
+    public class Person : BaseEntity
     {
-        public Schema()
-        {
-            this.TableCollection = new List<Table>();
-            this.ReportCollection = new List<Report>();
-        }
-
-        public string Code { get; set; }
+        public Person() { }
         public string Name { get; set; }
-        public string Description { get; set; }
-        public string SqlScript { get; set; }
-        public string XmlaScript { get; set; }
-        public string BackupFile { get; set; }
-        public string DataSetQuery { get; set; }
-        public ICollection<Table> TableCollection { get; set; }
-        public ICollection<Report> ReportCollection { get; set; }
+        public string Surname { get; set; }
     }
 }
 ```
@@ -60,25 +48,17 @@ namespace Test.Data.Entities
 ```cs
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Test.Data.Entities;
+using Test.Api.Data.Entities;
 
-namespace Test.Data.SqlServer.Configurations
+namespace Test.Api.Data.Configurations
 {
-    public class SchemaConfiguration : IEntityTypeConfiguration<Schema>
+    public class PersonConfiguration : IEntityTypeConfiguration<Person>
     {
-        public void Configure(EntityTypeBuilder<Schema> builder)
+        public void Configure(EntityTypeBuilder<Person> builder)
         {
             builder.HasKey(x => x.Id);
             builder.Property(x => x.Id).ValueGeneratedOnAdd();
-            builder.HasMany(x => x.TableCollection)
-                .WithOne(x => x.SchemaObject)
-                .HasForeignKey(x => x.SchemaId)
-                .OnDelete(DeleteBehavior.Restrict);
-            builder.HasMany(x => x.ReportCollection)
-                .WithOne(x => x.SchemaObject)
-                .HasForeignKey(x => x.SchemaId)
-                .OnDelete(DeleteBehavior.Restrict);
-            builder.ToTable("Schema");
+            builder.ToTable("Person");
         }
     }
 }
@@ -86,19 +66,26 @@ namespace Test.Data.SqlServer.Configurations
 ### Extending the application database context with your own implementation
 ```cs
 using Microsoft.EntityFrameworkCore;
+using Test.Api.Data.Configurations;
+using Test.Api.Data.Entities;
 
 namespace Test.Api.Data
 {
     public class ApplicationDbContext : NovusConsulting.Data.SqlServer.ApplicationDbContext
     {
         public ApplicationDbContext(string connectionString) : base(connectionString) { }
+
+        public DbSet<Person> Person { get; set; }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
             optionsBuilder.UseSqlServer(_connectionString);
         }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.ApplyConfiguration(new PersonConfiguration());
         }
     }
 }
